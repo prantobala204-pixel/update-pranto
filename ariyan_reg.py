@@ -1,6 +1,5 @@
-import threading
 # ═══════════════════════════════════════════════════════════════
-#  PRANTO AUTO REGISTRAR (BD / IND) — NO TOKEN SAVE
+#  TZR AUTO REGISTRAR (BD / IND) — NO TOKEN SAVE
 #  ✅ Account name = 丅ꫝɪ፝֟ᴍᥙη + superscript digits (UTF-8, 12 chars)
 #  ✅ 4 threads default, 4 accounts, ultra fast
 #  ✅ Saves ONLY uid, password, account_id, name, region (NO jwt_token)
@@ -18,13 +17,13 @@ urllib3.disable_warnings()
 # ═══════════════════════════════════════════════════════════════
 #  CONFIG
 # ═══════════════════════════════════════════════════════════════
-BASE_NAME     = "PRANTO"        # exactly 6 codepoints
+BASE_NAME     = "TZR"        # exactly 6 codepoints
 NAME_LEN      = 12                  # 6 base + 6 superscript
 THREADS       = 4
 THREADS_COUNT = 4                   # main3.py compatibility (default 4)
 TARGET        = 4
 VERBOSE       = True                # main3.py compatibility
-PASSWORD_PFX  = "PRANTOBHAI"
+PASSWORD_PFX  = "TZRBHAI"
 
 REGIONS  = {"1": ("BD", "bn"), "2": ("IND", "hi")}
 LANG_MAP = {"BD": "bn", "IND": "hi", "IN": "hi"}
@@ -131,19 +130,13 @@ def track_error(step, msg):
 # ═══════════════════════════════════════════════════════════════
 #  NAME BUILDER
 # ═══════════════════════════════════════════════════════════════
-_NAME_LOCK = threading.Lock()
-
 def make_name() -> str:
-    cf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reg_serial.txt")
-    with _NAME_LOCK:
-        try:
-            with open(cf, "r", encoding="utf-8") as f:
-                n = int(f.read().strip() or "0") + 1
-        except Exception:
-            n = 1
-        with open(cf, "w", encoding="utf-8") as f:
-            f.write(str(n))
-    return f"Pranto{n}" 
+    need = NAME_LEN - len(BASE_NAME)
+    digits = ''.join(random.choices(string.digits, k=need))
+    sups   = ''.join(SUPERSCRIPT_MAP[d] for d in digits)
+    name   = BASE_NAME + sups
+    assert len(name) == NAME_LEN, f"name len {len(name)} != {NAME_LEN}"
+    return name
 
 # ═══════════════════════════════════════════════════════════════
 #  CRYPTO
@@ -499,7 +492,7 @@ def main():
     global exit_flag
     print()
     print("  ╔══════════════════════════════════════════════╗")
-    print("  ║   PRANTO AUTO REGISTRAR (BD/IND)      ║")
+    print("  ║   TZR AUTO REGISTRAR (BD/IND)      ║")
     print("  ╠══════════════════════════════════════════════╣")
     print("  ║   Name   : 丅ꫝɪ፝֟ᴍᥙη + superscript digits    ║")
     print("  ║   Threads: 4                                 ║")

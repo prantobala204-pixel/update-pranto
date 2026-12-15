@@ -244,15 +244,9 @@ def _save_device_entry(uid_key: str, device_id: str, client_ip: str, dev_tuple: 
 
 def generate_random_name(prefix: str = "zx24") -> str:
     clean_pfx = (prefix or "zx24").strip().rstrip("_")
-    counter_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "serial_count.txt")
-    try:
-        with open(counter_file, "r", encoding="utf-8") as f:
-            num = int(f.read().strip() or "0") + 1
-    except Exception:
-        num = 1
-    with open(counter_file, "w", encoding="utf-8") as f:
-        f.write(str(num))
-    return f"{clean_pfx}_{num}"
+    chars = string.ascii_uppercase + string.digits
+    suffix = "".join(random.choices(chars, k=5))
+    return f"{clean_pfx}_{suffix}"
 
 
 def generate_password() -> str:

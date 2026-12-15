@@ -188,19 +188,19 @@ def print_colored(text: str, color: str = Colors.WHITE):
 
 
 def print_success(text: str):
-    print_colored(f"[PRANTO ✓] {text}", Colors.GREEN)
+    print_colored(f"[TZR ✓] {text}", Colors.GREEN)
 
 
 def print_error(text: str):
-    print_colored(f"[PRANTO ✗] {text}", Colors.RED)
+    print_colored(f"[TZR ✗] {text}", Colors.RED)
 
 
 def print_warning(text: str):
-    print_colored(f"[PRANTO !] {text}", Colors.YELLOW)
+    print_colored(f"[TZR !] {text}", Colors.YELLOW)
 
 
 def print_info(text: str):
-    print_colored(f"[PRANTO i] {text}", Colors.CYAN)
+    print_colored(f"[TZR i] {text}", Colors.CYAN)
 
 
 # ==================== BOT STATE ====================
@@ -847,7 +847,7 @@ async def send_keep_alive(region="BD") -> bytes:
         return bytes.fromhex("0219")
 
 
-# ==================== PRANTO BR RANK SQUAD PACKETS ====================
+# ==================== TZR BR RANK SQUAD PACKETS ====================
 _BRR_14_1 = "08FBA33B0522052002041B0222220007000C00010004000547E265AE1080779546762514110104076fa2e8770e748c3f6a68ed75000000ff08080500cacfa16d"
 _BRR_14_3 = "0107090a0b120f19202729"
 _BRR_14_7 = "1002"
@@ -1656,7 +1656,7 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
                                 "uid": str(uid),
                                 "password": password or str(acc.get("password")),
                                 "account_id": str(acc.get("account_id") or uid),
-                                "nickname": acc.get("name") or f"PRANTO_{str(uid)[-4:]}",
+                                "nickname": acc.get("name") or f"TZR_{str(uid)[-4:]}",
                                 "region": (region_override or acc.get("region") or region).upper(),
                                 "level": int(acc.get("level", 2) or 2),
                                 "exp": int(acc.get("exp", 48) or 48),
@@ -1761,7 +1761,7 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
                     return v["data"]
                 return v if v is not None else d
 
-            nickname = _gf(4) or f"PRANTO_{str(uid)[-4:]}"
+            nickname = _gf(4) or f"TZR_{str(uid)[-4:]}"
             level = int(_gf(6, 1) or 1)
             exp = int(_gf(7, 0) or 0)
             likes = int(_gf(8, 0) or 0)
@@ -1812,7 +1812,7 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
 
     bot_state.register_account(
         uid=uid_str,
-        nickname=account_data.get("nickname", f"PRANTO_{uid_str[-4:]}"),
+        nickname=account_data.get("nickname", f"TZR_{uid_str[-4:]}"),
         region=region,
         level=account_data.get("level", 1),
         exp=account_data.get("exp", 0),
@@ -1866,7 +1866,7 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
             bot_state.log(f"👑 [TEAM {group_id}] {uid_str} is Squad Leader! Creating BR squad...", "success")
             await asyncio.sleep(TEAM_READY_DELAY)
 
-            # Send PRANTO BR Ranked Create Team Packet
+            # Send TZR BR Ranked Create Team Packet
             pkt = ARIYAN_create_team(key, iv, region=region)
             if not writer.is_closing():
                 writer.write(pkt)
@@ -2166,7 +2166,7 @@ async def _load_and_start_existing_bots() -> int:
                         "uid": uid,
                         "password": pwd,
                         "account_id": str(a.get("account_id") or uid),
-                        "nickname": str(a.get("nickname") or f"PRANTO_{uid[-4:]}"),
+                        "nickname": str(a.get("nickname") or f"TZR_{uid[-4:]}"),
                         "region": reg,
                         "level": int(a.get("level", 2) or 2),
                         "exp": int(a.get("exp", 48) or 48),
@@ -2261,7 +2261,7 @@ def _mini_banner():
     N = _NEO
     print(f"""{N.CYAN}{N.B}
    ╔═════════════════════════════════════════════════════════════╗
-   ║  {N.GOLD}⚡ P R A N T O   S Q U A D   E N G I N E   v 2 . 0  ⚡{N.CYAN}     ║
+   ║  {N.GOLD}⚡ T Z R   S Q U A D   E N G I N E   v 2 . 0  ⚡{N.CYAN}     ║
    ║  {N.VIOLET}▸ Account Generator · Auto Setup · BR Rank Glory{N.CYAN}           ║
    ╠═════════════════════════════════════════════════════════════╣
    ║  {N.EMERALD}Servers: BD / IND{N.CYAN}   │   {N.ICE}Auto: Bio · Banner · Homer{N.CYAN}        ║
@@ -2317,7 +2317,7 @@ _MINI_CLAN_JOIN_API = "https://ariyan-join-a9x.vercel.app/join"
 _MINI_LANG_MAP = {"BD": "bn", "IND": "hi"}
 _MINI_ALIASES  = {"BD": ["BD"], "IND": ["IND", "IN"]}
 
-_MINI_AUTO_BIO     = "[b][c][ff00ae]@Prantogaming100M"
+_MINI_AUTO_BIO     = "[b][c][ff00ae]@tzrbrother free bot"
 _MINI_SKILL_HOMOR  = 5506
 _MINI_CLAIM_AVATAR = bytes.fromhex("27 D2 78 C5 57 91 4A 29 99 12 90 FC 2D C8 F6 D2")
 _MINI_CHOOSE_PIC   = bytes.fromhex("9B B7 A3 17 CD 23 52 54 FE D7 1E C2 EB A1 E7 18")
@@ -2355,20 +2355,13 @@ _MINI_FIELD_22 = bytes.fromhex(
 
 
 def _mini_make_name():
-    cf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mini_serial.txt")
-    try:
-        with open(cf, "r", encoding="utf-8") as f:
-            n = int(f.read().strip() or "0") + 1
-    except Exception:
-        n = 1
-    with open(cf, "w", encoding="utf-8") as f:
-        f.write(str(n))
-    return f"Pranto{n}" 
+    d = "".join(random.choice(string.digits) for _ in range(6))
+    return "TZR" + "".join(_MINI_SUP[c] for c in d)
 
 
 def _mini_gen_password():
     s = "".join(random.choice(string.ascii_letters + string.digits) for _ in range(8))
-    return f"PRANTO_{s}"
+    return f"TZR_{s}"
 
 
 def _mini_sign(payload_str: str) -> str:
@@ -3077,7 +3070,7 @@ async def main():
                  str(a.get("region", "")).strip() or "BD",
                  str(a.get("clan_id", "")).strip() or None,
                  str(a.get("account_id") or a["uid"]),
-                 str(a.get("name") or f"PRANTO_{str(a['uid'])[-4:]}"))
+                 str(a.get("name") or f"TZR_{str(a['uid'])[-4:]}"))
                 for a in wiz_arg2
             ]
         elif not wizard_res:
@@ -3195,4 +3188,4 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print_warning("PRANTO BR System stopped.")
+        print_warning("TZR BR System stopped.")

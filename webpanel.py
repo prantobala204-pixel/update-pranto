@@ -1,9 +1,10 @@
 """
-Tzr X Storm web panel for main3.py  (written for this bot base only).
+TZR PAPA web panel for main3.py  (written for this bot base only).
 
   /               single dashboard (templates/dashboard.html, one self-contained file)
 
-Sign In / Sign Up (auth.py). Every user only sees and controls the bots they started themselves.
+No login, no admin. Each browser gets an anonymous id cookie, so every visitor
+only sees and controls the bots they started themselves.
 
 main3.py calls:  webpanel.attach(<main3 module>)  then  await webpanel.start_web_server()
 All bot engine code stays in main3.py / br_engine.py.
@@ -22,7 +23,6 @@ from typing import Optional
 import aiohttp
 import aiohttp.web as web
 import httpx
-import auth
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad
 
@@ -452,7 +452,7 @@ async def launch_flow(total: int, region: str, clan_id, owner: Optional[str] = N
             uid = str(a["uid"])
             fallback = str(clan_id) if (clan_id and uid in failed) else None
             spawn_bot(uid, str(a["password"]), region, fallback, str(a.get("account_id") or uid),
-                      str(a.get("name") or f"PRANTO_{uid[-4:]}"), f"squad_{batch}_{(idx // ts) + 1}",
+                      str(a.get("name") or f"TZR_{uid[-4:]}"), f"squad_{batch}_{(idx // ts) + 1}",
                       clan_label=str(clan_id or ""))
             launched += 1
             st.create_meta["done"] = idx + 1
@@ -486,28 +486,21 @@ ONLINE_WORDS = ("ONLINE", "IN_MATCH", "SEARCHING", "IN_TEAM", "JOINING")
 
 
 # ------------------------------------------------------------------ middleware
-PUBLIC_PAGES = {"/login", "/signup"}
-PUBLIC_API = {"/api/ping", "/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/me"}
-
-
 @web.middleware
 async def guard(request, handler):
     path = request.path
-    user = auth.user_from_request(request)
-    public = (path in PUBLIC_PAGES or path in PUBLIC_API or path.startswith("/static/")
-              or path in ("/sw.js", "/music.mp3"))
-    if not user and not public:
-        if path.startswith("/api/"):
-            return J({"ok": False, "error": "auth", "message": "Please sign in again."}, 401)
-        raise web.HTTPFound("/login")
-    if user and path in PUBLIC_PAGES:
-        raise web.HTTPFound("/")
-    request["vid"] = user or ""
+    vid = request.cookies.get("tzr_vid", "")
+    fresh = not _VID_RE.fullmatch(vid)
+    if fresh:
+        vid = secrets.token_urlsafe(24)
+    request["vid"] = vid
     try:
         resp = await handler(request)
     except web.HTTPException as e:
         resp = e
-    if not path.startswith("/api/ping") and path != "/music.mp3" and not path.startswith("/static/"):
+    if fresh:
+        resp.set_cookie("tzr_vid", vid, max_age=10 * 365 * 86400, httponly=True, samesite="Lax")
+    if not path.startswith("/api/ping") and path != "/music.mp3":
         try:
             resp.headers["Cache-Control"] = "no-store, max-age=0"
         except Exception:
@@ -538,14 +531,6 @@ async def music(request):
     return resp
 
 
-async def sw_js(request):
-    p = os.path.join(STATIC_DIR, "sw.js")
-    resp = web.FileResponse(p)
-    resp.content_type = "application/javascript"
-    resp.headers["Service-Worker-Allowed"] = "/"
-    return resp
-
-
 async def root(request):
     return await _page("dashboard.html")(request)
 
@@ -557,7 +542,7 @@ async def api_ping(request):
 
 async def api_me(request):
     name = _session(request)["username"]
-    return J({"ok": True, "username": name, "bots": len(_owned(name)), "max_bots": MAX_BOTS_PER_VISITOR})
+    return J({"ok": True, "bots": len(_owned(name)), "max_bots": MAX_BOTS_PER_VISITOR})
 
 
 # ------------------------------------------------------------------ user api
@@ -730,12 +715,6 @@ def create_app() -> web.Application:
     r = app.router
     r.add_get("/", root)
     r.add_get("/dashboard", root)
-    r.add_get("/login", _page("auth.html"))
-    r.add_get("/signup", _page("auth.html"))
-    r.add_get("/sw.js", sw_js)
-    if os.path.isdir(STATIC_DIR):
-        r.add_static("/static/", STATIC_DIR)
-    auth.add_routes(r)
     r.add_get("/music.mp3", music)
     r.add_get("/api/ping", api_ping)
     r.add_get("/api/me", api_me)

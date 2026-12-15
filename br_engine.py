@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ===================================================================
-#  PRANTO BR RANK GLORY BOT (Create  Invite  Accept  PK  In-Game)
+#  TZR BR RANK GLORY BOT (Create  Invite  Accept  PK  In-Game)
 # ===================================================================
 import sys, asyncio, httpx, random, json, socket, struct, time, os, uuid, re
 import itertools, secrets, traceback, base64, collections, math
@@ -268,7 +268,7 @@ def _gen_veraddr(region=None):
     return Ver, Ob, LoginBp
 
 
-GEN_NAME_PREFIX = "PRANTO_"          # generated guest nicknames use PRANTO prefix
+GEN_NAME_PREFIX = "TZR_"          # generated guest nicknames use TZR prefix
 
 
 def _gen_name():
@@ -457,10 +457,10 @@ def _gen_one_account(ver, ob, host):
     AccessTok, OpenId = _gen_accs(Uid, Pwd, ver)
 
     sfx = ''.join(random.choices(string.ascii_lowercase + string.digits, k=4))
-    tag = GEN_NAME_PREFIX.strip().rstrip("_")   # "PRANTO"
+    tag = GEN_NAME_PREFIX.strip().rstrip("_")   # "TZR"
     candidates = [
-        f"{tag}_{sfx}",      # PRANTO_1e47   preferred nickname
-        f"{tag}{sfx}",       # PRANTO1e47   (fallback)
+        f"{tag}_{sfx}",      # TZR_1e47   preferred nickname
+        f"{tag}{sfx}",       # TZR1e47   (fallback)
         f"vai_{sfx}",        # fallback (proven)
     ]
 
@@ -691,7 +691,7 @@ def _pb(tag, t, color=Colors.WHITE):
         if not isinstance(bot_state, _StubState):
             return
         t_str = datetime.now().strftime("%H:%M:%S")
-        print(f"{color}[{t_str}] [PRANTO{tag}] {t}{Colors.RESET}", flush=True)
+        print(f"{color}[{t_str}] [TZR{tag}] {t}{Colors.RESET}", flush=True)
     except Exception: pass
 
 def print_colored(t, c=Colors.WHITE):
@@ -897,7 +897,7 @@ def cache_get(uid):
                             if jwt:
                                 e = {
                                     'account_id': int(a.get("account_id") or uid),
-                                    'nickname': a.get("nickname") or a.get("name") or f"PRANTO_{str(uid)[-4:]}",
+                                    'nickname': a.get("nickname") or a.get("name") or f"TZR_{str(uid)[-4:]}",
                                     'region': a.get("region", "BD"),
                                     'level': int(a.get("level", 2) or 2),
                                     'exp': int(a.get("exp", 48) or 48),
@@ -936,7 +936,7 @@ def cache_get(uid):
                                         if jwt:
                                             e = {
                                                 'account_id': int(a.get("account_id") or uid),
-                                                'nickname': a.get("nickname") or a.get("name") or f"PRANTO_{str(uid)[-4:]}",
+                                                'nickname': a.get("nickname") or a.get("name") or f"TZR_{str(uid)[-4:]}",
                                                 'region': tdata.get("region", "BD"),
                                                 'level': int(a.get("level", 2) or 2),
                                                 'exp': int(a.get("exp", 48) or 48),
@@ -1411,7 +1411,7 @@ def get_app_version(region: str = "ID") -> str:
     except Exception:
         return prof["default_client_version"]
 
-# ==================== BR RANKED PACKETS (match.txt / PRANTO) ====================
+# ==================== BR RANKED PACKETS (match.txt / TZR) ====================
 # ==================== BR RANKED PACKET CONSTANTS ====================
 _BRR_14_1 = "088B823F5EADA61E020101000000000000130002001100014F7328B60F0000004676251400000000000000000000000000000000000000ff00000000cacfa16d"
 _BRR_14_3 = (
@@ -4519,7 +4519,7 @@ def load_accounts():
 # =========================== MAIN ===========================
 async def main():
     global TEAM_SIZE, TEAM_BOTS, USER_GAME_UID, CLAN_ID, AUTO_JOIN_CLAN, GEN_NAME_PREFIX
-    print_colored("PRANTO BR RANK GLORY BOT")
+    print_colored("TZR BR RANK GLORY BOT")
     loop = asyncio.get_running_loop()
 
     async def _ask(prompt: str) -> str:
@@ -4550,11 +4550,11 @@ async def main():
     print_info("Mode: BATTLE ROYALE ONLY")
     print_info(f"GLORY counter resumed: {GLORY_COUNT}")
 
-    #  accounts ensure - kam hain to PRANTO guest banao
+    #  accounts ensure - kam hain to TZR guest banao
     _accs = load_accounts()
     if len(_accs) < TEAM_BOTS:
         _need = TEAM_BOTS - len(_accs)
-        _pfx = await _ask("Bot naam prefix (khali = PRANTO_): ")
+        _pfx = await _ask("Bot naam prefix (khali = TZR_): ")
         if _pfx:
             GEN_NAME_PREFIX = _pfx if _pfx.endswith("_") else _pfx + "_"
         print_info(f"[GEN] accounts {len(_accs)}/{TEAM_BOTS} - {_need} naye {GEN_NAME_PREFIX}xxxx accounts ban rahe...")
