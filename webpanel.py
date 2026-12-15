@@ -155,9 +155,9 @@ def _track_guild(g: dict):
     _jsave(F_GGLORY, d)
 
 
-def _guild_glory_view(gid: str) -> dict:
+def _guild_glory_view(gid: str, region: str = "BD") -> dict:
     e = _jload(F_GGLORY, {}).get(gid) or {}
-    hit = _guild_cache.get(gid)
+    hit = _guild_cache.get(_guild_cache_key(gid, region))
     g = hit["data"] if hit and hit["data"].get("ok") else None
     if not g or not e:
         return {}
@@ -209,6 +209,12 @@ _lookup_hits: dict = {}
 GUILD_TTL = 40
 
 
+def _guild_cache_key(cid: str, region: str) -> str:
+    region = str(region).upper()
+    region = "IND" if region == "IN" else region
+    return f"{region}:{cid}"
+
+
 def _default_base(region: str) -> str:
     return "https://client.ind.freefiremobile.com" if str(region).upper() == "IND" \
         else "https://clientbp.ppmainecoonghj.com"
@@ -219,56 +225,102 @@ def _fix_url(u: str, region: str) -> str:
     return u if u.startswith(("http://", "https://")) else "https://" + u
 
 
-async def _guild_token(region: str):
-    """Any valid bot token works for a guild lookup. Order: token cache -> running bots -> fresh login."""
+def _guild_region_matches(value: str, region: str) -> bool:
+    value = str(value or "").upper()
+    region = str(region or "").upper()
+    if not value:
+        return True
+    return (value in ("IND", "IN") and region in ("IND", "IN")) or value == region
+
+
+def _guild_crypto_value(value, fallback: bytes) -> bytes:
+    if isinstance(value, str):
+        try:
+            value = bytes.fromhex(value)
+        except ValueError:
+            return fallback
+    return bytes(value) if isinstance(value, (bytes, bytearray)) else fallback
+
+
+def _guild_auth(entry: dict, region: str) -> tuple:
+    return (
+        str(entry["token"]),
+        _fix_url(entry.get("server_url"), region),
+        _guild_crypto_value(entry.get("aes_ak"), _core.AES_KEY),
+        _guild_crypto_value(entry.get("iv_i"), _core.AES_IV),
+        str(entry.get("release_version") or _core.RELEASE_VERSION),
+    )
+
+
+async def _guild_token(region: str) -> tuple:
+    """Return a region-matched token and the server/encryption settings it was issued with."""
     now = time.time()
+    entries = []
     try:
-        for e in list(_core._load_token_cache().values()):
-            if isinstance(e, dict) and e.get("token"):
-                age = now - float(e.get("cached_at") or e.get("timestamp") or 0)
-                if age < 3000:
-                    return str(e["token"]), _fix_url(e.get("server_url"), region)
+        entries = [
+            e for e in _core._load_token_cache().values()
+            if isinstance(e, dict) and e.get("token")
+            and _guild_region_matches(e.get("region"), region)
+        ]
     except Exception:
-        pass
+        entries = []
+    def cached_at(entry):
+        try:
+            return float(entry.get("cached_at") or entry.get("timestamp") or 0)
+        except (TypeError, ValueError):
+            return 0
+    entries.sort(key=cached_at, reverse=True)
+    for e in entries:
+        if now - cached_at(e) < 3000:
+            return _guild_auth(e, region)
     for a in list(_st().accounts.values()):
-        if a.get("token"):
-            return str(a["token"]), _default_base(region)
+        if a.get("token") and _guild_region_matches(a.get("region"), region):
+            for e in entries:
+                if e.get("token") == a["token"]:
+                    return _guild_auth(e, region)
+            return _guild_auth(a, region)
     try:
-        for a in _jload(_core.ACCOUNTS_FILE, [])[:2]:
+        accounts = [a for a in _jload(_core.ACCOUNTS_FILE, [])
+                    if _guild_region_matches(a.get("region"), region)][:2]
+        for a in accounts:
             ad = await asyncio.wait_for(_core.br_engine.process_account_uid_pass(
                 str(a.get("uid")), str(a.get("password", "")), region_hint=region), 25)
-            if isinstance(ad, dict) and ad.get("token"):
-                return str(ad["token"]), _fix_url(ad.get("server_url"), region)
+            if (isinstance(ad, dict) and ad.get("token")
+                    and _guild_region_matches(ad.get("region"), region)):
+                return _guild_auth(ad, region)
     except Exception:
         pass
-    return "", _default_base(region)
+    return "", _default_base(region), _core.AES_KEY, _core.AES_IV, _core.RELEASE_VERSION
 
 
 async def fetch_guild(cid: str, region: str = "BD", force: bool = False) -> dict:
     cid = str(cid or "").strip()
+    region = "IND" if str(region).upper() in ("IN", "IND") else "BD"
     if not cid.isdigit() or len(cid) > 18:
         return {"ok": False, "error": "Guild ID numbers only"}
-    hit = _guild_cache.get(cid)
+    cache_key = _guild_cache_key(cid, region)
+    hit = _guild_cache.get(cache_key)
     if hit and not force and time.time() - hit["ts"] < (GUILD_TTL if hit["data"].get("ok") else 15):
         return hit["data"]
-    tok, base = await _guild_token(region)
+    tok, base, aes_key, aes_iv, release_version = await _guild_token(region)
     if not tok:
         return {"ok": False, "error": "no_token",
                 "message": "Guild info abhi nahi mil sakti (koi login token nahi). Pehle bots start karo."}
-    out = {"ok": False, "error": "Guild nahi mila"}
+    out = {"ok": False, "error": "guild_not_found",
+           "message": "No guild details returned for this ID and region."}
     try:
         info = _core.infoClan_pb2
         req = info.GuildReq()
         req.guildId = int(cid)
         req.garena = 1
-        payload = AES.new(_core.AES_KEY, AES.MODE_CBC, _core.AES_IV).encrypt(pad(req.SerializeToString(), AES.block_size))
+        payload = AES.new(aes_key, AES.MODE_CBC, aes_iv).encrypt(pad(req.SerializeToString(), AES.block_size))
         hdrs = {
             "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
             "Accept": "*/*", "Accept-Encoding": "deflate, gzip",
             "Authorization": f"Bearer {tok}",
-            "Content-Type": "application/x-www-form-urlencoded",
+            "Content-Type": "application/octet-stream",
             "X-GA": "v1 1", "X-GA-SV": str(int(time.time())),
-            "ReleaseVersion": "OB55", "X-Unity-Version": "2018.4.12f1",
+            "ReleaseVersion": release_version, "X-Unity-Version": "2018.4.12f1",
         }
         r = None
         for verify in (True, False):
@@ -278,7 +330,16 @@ async def fetch_guild(cid: str, region: str = "BD", force: bool = False) -> dict
                 break
             except httpx.ConnectError:
                 continue
-        if r is not None and r.status_code == 200 and len(r.content) >= 10:
+        if r is None:
+            out = {"ok": False, "error": "lookup_unavailable",
+                   "message": "Guild server could not be reached. Please try again."}
+        elif r.status_code in (401, 403):
+            out = {"ok": False, "error": "token_expired",
+                   "message": "Guild token expired or is not authorized. Try again shortly."}
+        elif r.status_code != 200:
+            out = {"ok": False, "error": "lookup_failed",
+                   "message": f"Guild server returned HTTP {r.status_code}."}
+        elif len(r.content) >= 10:
             resp = info.GuildInfoResponse()
             resp.ParseFromString(r.content)
             gi = resp.guildInfo
@@ -295,20 +356,25 @@ async def fetch_guild(cid: str, region: str = "BD", force: bool = False) -> dict
                        "badge": badge,
                        "badge_url": GUILD_BADGE_URL.replace("{badge}", str(badge)) if GUILD_BADGE_URL else ""}
                 _track_guild(out)
-        elif r is not None and r.status_code in (401, 403):
-            out = {"ok": False, "error": "token_expired", "message": "Token expire ho gaya, thodi der baad try karo."}
+            else:
+                out = {"ok": False, "error": "guild_not_found",
+                       "message": "No guild details returned for this ID and region."}
+        else:
+            out = {"ok": False, "error": "guild_not_found",
+                   "message": "No guild details returned for this ID and region."}
     except Exception as e:
         out = {"ok": False, "error": "lookup_failed", "message": f"Guild lookup fail: {str(e)[:80]}"}
-    if out.get("ok") or out.get("error") == "Guild nahi mila":
-        _guild_cache[cid] = {"ts": time.time(), "data": out}
+    if out.get("ok") or out.get("error") == "guild_not_found":
+        _guild_cache[cache_key] = {"ts": time.time(), "data": out}
     return out
 
 
 async def _bg_guild(cid: str, region: str):
+    inflight_key = _guild_cache_key(cid, region)
     try:
         await fetch_guild(cid, region, force=True)
     finally:
-        _guild_inflight.discard(cid)
+        _guild_inflight.discard(inflight_key)
 
 
 # ------------------------------------------------------------------ bots
@@ -572,19 +638,23 @@ async def api_stats(request):
     meta = st.create_meta or {}
     mine = meta.get("owner") == s["username"]
     guilds = {}
+    guild_regions = {}
     for v in view:
         gid = str(v.get("clan_id") or "")
         if not gid.isdigit() or gid in guilds:
             continue
-        hit = _guild_cache.get(gid)
+        region = str(v.get("region") or "BD")
+        guild_regions[gid] = region
+        cache_key = _guild_cache_key(gid, region)
+        hit = _guild_cache.get(cache_key)
         guilds[gid] = hit["data"] if hit and hit["data"].get("ok") else {"ok": False}
-        if (not hit or time.time() - hit["ts"] > GUILD_TTL) and gid not in _guild_inflight:
-            _guild_inflight.add(gid)
+        if (not hit or time.time() - hit["ts"] > GUILD_TTL) and cache_key not in _guild_inflight:
+            _guild_inflight.add(cache_key)
             asyncio.create_task(_bg_guild(gid, str(v.get("region") or "BD")))
     gl = _glory_of(s["username"])
     for gid in list(guilds):
         guilds[gid] = dict(guilds[gid])
-        guilds[gid]["track"] = _guild_glory_view(gid)
+        guilds[gid]["track"] = _guild_glory_view(gid, guild_regions.get(gid, "BD"))
         guilds[gid]["bots_glory"] = int((gl.get("guilds", {}).get(gid) or {}).get("bots", 0))
         guilds[gid]["live_bots_glory"] = sum(int(v.get("glory") or 0) for v in view if str(v.get("clan_id")) == gid)
     return J({"ok": True, "accounts": view, "total_accounts": len(view), "total_online": online,
@@ -686,7 +756,7 @@ async def api_guild(request):
     region = str(q.get("region", "BD")).upper()
     data = await fetch_guild(q.get("id", ""), region if region in ("BD", "IND") else "BD")
     if data.get("ok"):
-        data = dict(data, track=_guild_glory_view(str(data.get("id"))))
+        data = dict(data, track=_guild_glory_view(str(data.get("id")), region))
     return J(data)
 
 
